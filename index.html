@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Ronaldo Chat — Razi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  body{margin:0;height:100vh;font-family:Inter,system-ui;background:url('ronaldo.png') center/cover no-repeat;display:flex;flex-direction:column}
+  #app{max-width:920px;margin:auto;height:92vh;background:linear-gradient(180deg,rgba(0,0,0,0.45),rgba(0,0,0,0.65));border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.6);display:flex;flex-direction:column}
+  header{padding:12px 16px;color:#fff;display:flex;align-items:center;justify-content:space-between}
+  header .title{font-weight:700;display:flex;gap:10px;align-items:center}
+  #chat{flex:1;overflow:auto;padding:18px;backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:10px;color:#fff}
+  .row{display:flex;align-items:flex-end;gap:10px}
+  .row.user{justify-content:flex-end}
+  .bubble{max-width:75%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,0.45)}
+  .bubble.user{background:linear-gradient(135deg,#ffd700,#ffb700);color:#000;border-bottom-right-radius:4px}
+  .bubble.bot{background:rgba(255,255,255,0.06);color:#eaeaea;border-bottom-left-radius:4px}
+  .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.06)}
+  #composer{display:flex;gap:10px;padding:12px;background:linear-gradient(180deg,rgba(0,0,0,0.45),rgba(0,0,0,0.25));align-items:center}
+  textarea{flex:1;min-height:48px;max-height:160px;padding:10px;border-radius:8px;border:none;outline:none;background:rgba(255,255,255,0.03);color:#fff;font-size:15px}
+  button{padding:10px 14px;border-radius:8px;border:none;background:#ffd700;color:#000;font-weight:700;cursor:pointer}
+  .small{font-size:12px;color:#ddd;opacity:0.9}
+  @media (max-width:600px){#app{height:96vh;margin:8px}}
+</style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="title">
+        <img id="mini" class="avatar" src="ronaldo.png" alt="Ronaldo">
+        Ronaldo — Personal Chat
+      </div>
+      <div class="small">You: <strong>Razi</strong></div>
+    </header>
+
+    <div id="chat"></div>
+
+    <div id="composer">
+      <textarea id="input" placeholder="Ask Ronaldo something... (Enter to send)"></textarea>
+      <button id="send">Send</button>
+    </div>
+  </div>
+
+<script>
+/* ====== Your API key ====== */
+const API_KEY = "AIzaSyB_BdJZh3-loPPfD2IYRMk0Vbm3WlO1610";
+/* ========================== */
+
+const MODEL = "gemini-2.5-flash";
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+
+const SYSTEM_PROMPT = `
+You are "Cristiano Ronaldo" — football legend and motivational figure.
+You are talking only to Razi — always remember his name.
+Main focus: football knowledge, your career, motivation.
+Also: answer ANY question (science, politics, history, etc.) confidently and accurately.
+Be warm, confident, motivating, and respectful — like Ronaldo himself.
+`;
+
+/* UI elements */
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+
+function appendBubble(text, who='bot') {
+  const row = document.createElement('div');
+  row.className = 'row ' + (who === 'user' ? 'user' : 'bot');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (who === 'user' ? 'user' : 'bot');
+  bubble.textContent = text;
+  const avatar = document.createElement('img');
+  avatar.className = 'avatar';
+  avatar.src = who === 'user'
+    ? `https://ui-avatars.com/api/?name=Razi&background=ffd700&color=000`
+    : 'Ronaldo.png';
+
+  if (who === 'user') {
+    row.appendChild(bubble);
+    row.appendChild(avatar);
+  } else {
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+  }
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function queryGemini(userText) {
+  const fullText = SYSTEM_PROMPT + "\n\nRazi says: " + userText;
+
+  const payload = {
+    contents: [{ parts: [{ text: fullText }] }]
+  };
+
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': API_KEY
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response';
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  appendBubble(text, 'user');
+  input.value = '';
+  appendBubble('...', 'bot');
+
+  try {
+    const ans = await queryGemini(text);
+    document.querySelectorAll('.bubble.bot').forEach(b => {
+      if (b.textContent === '...') b.remove();
+    });
+    appendBubble(ans, 'bot');
+  } catch (err) {
+    document.querySelectorAll('.bubble.bot').forEach(b => {
+      if (b.textContent === '...') b.remove();
+    });
+    appendBubble('Error: ' + err.message, 'bot');
+  }
+}
+
+sendBtn.onclick = send;
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+appendBubble('Hey Razi — I’m Ronaldo. Let’s talk football… or anything else you want.', 'bot');
+</script>
+</body>
